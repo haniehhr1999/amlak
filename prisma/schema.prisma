@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  phone        String?
+  role         String   @default("ADMIN") // ADMIN | AGENT
+  avatarUrl    String?
+  bio          String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  properties Property[]
+  leads      Lead[]
+  articles   Article[]
+}
+
+model Property {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  description     String
+  dealType        String // SALE | RENT | MORTGAGE | MORTGAGE_RENT
+  propertyType    String // APARTMENT | VILLA | OFFICE | SHOP | LAND | GARDEN
+  status          String   @default("ACTIVE") // ACTIVE | RESERVED | SOLD | RENTED | DRAFT
+  ownershipSource String   @default("AGENCY") // AGENCY | OWNED
+
+  price           Float?
+  rentPrice       Float?
+  mortgagePrice   Float?
+  pricePerMeter   Float?
+
+  area            Float
+  rooms           Int      @default(0)
+  bathrooms       Int      @default(0)
+  floor           Int?
+  totalFloors     Int?
+  yearBuilt       Int?
+  parking         Int      @default(0)
+  storage         Boolean  @default(false)
+  elevator        Boolean  @default(false)
+  balcony         Boolean  @default(false)
+  furnished       Boolean  @default(false)
+  documentType    String? // SANAD | GHOLNAMEH | TAAVONI | OTHER
+  direction       String?
+  amenities       String   @default("[]") // JSON array
+
+  city            String   @default("تهران")
+  district        String
+  neighborhood    String?
+  address         String?
+  lat             Float?
+  lng             Float?
+
+  coverImage      String
+  images          String   @default("[]") // JSON array
+  videoUrl        String?
+  virtualTourUrl  String?
+  floorPlanUrl    String?
+
+  featured        Boolean  @default(false)
+  verified        Boolean  @default(true)
+  views           Int      @default(0)
+  code            String   @unique
+
+  agentId         String?
+  agent           User?    @relation(fields: [agentId], references: [id])
+  neighborhoodRef Neighborhood? @relation(fields: [neighborhoodId], references: [id])
+  neighborhoodId  String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  inquiries       Inquiry[]
+  viewings        Viewing[]
+  favorites       Favorite[]
+  leases          Lease[]
+  maintenance     MaintenanceTicket[]
+  leads           Lead[]
+
+  @@index([dealType, status])
+  @@index([city, district])
+  @@index([price])
+  @@index([ownershipSource])
+}
+
+model Neighborhood {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  city        String   @default("تهران")
+  description String
+  highlights  String   @default("[]")
+  avgPrice    Float?
+  coverImage  String?
+  lat         Float?
+  lng         Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  properties  Property[]
+}
+
+model Lead {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  email       String?
+  type        String // BUYER | SELLER | TENANT | LANDLORD | VALUATION
+  stage       String   @default("NEW") // NEW | CONTACTED | QUALIFIED | VISITING | NEGOTIATING | WON | LOST
+  source      String   @default("WEBSITE")
+  budgetMin   Float?
+  budgetMax   Float?
+  notes       String?
+  tags        String   @default("[]")
+  score       Int      @default(0)
+  propertyId  String?
+  property    Property? @relation(fields: [propertyId], references: [id])
+  assignedToId String?
+  assignedTo  User?    @relation(fields: [assignedToId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  inquiries   Inquiry[]
+  viewings    Viewing[]
+  activities  LeadActivity[]
+}
+
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type      String // NOTE | CALL | SMS | EMAIL | STATUS
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Inquiry {
+  id         String   @id @default(cuid())
+  name       String
+  phone      String
+  email      String?
+  message    String
+  type       String   @default("INFO") // INFO | VIEWING | PRICE | CALLBACK
+  status     String   @default("NEW") // NEW | READ | REPLIED | CLOSED
+  propertyId String?
+  property   Property? @relation(fields: [propertyId], references: [id])
+  leadId     String?
+  lead       Lead?    @relation(fields: [leadId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+model Viewing {
+  id         String   @id @default(cuid())
+  name       String
+  phone      String
+  scheduledAt DateTime
+  notes      String?
+  status     String   @default("PENDING") // PENDING | CONFIRMED | DONE | CANCELLED
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id])
+  leadId     String?
+  lead       Lead?    @relation(fields: [leadId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  visitorId  String
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([visitorId, propertyId])
+}
+
+model SavedSearch {
+  id        String   @id @default(cuid())
+  visitorId String?
+  name      String?
+  phone     String?
+  email     String?
+  filters   String // JSON
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model ValuationRequest {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  city        String
+  district    String
+  propertyType String
+  area        Float
+  rooms       Int?
+  yearBuilt   Int?
+  amenities   String?
+  notes       String?
+  status      String   @default("NEW")
+  createdAt   DateTime @default(now())
+}
+
+model Article {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String
+  content     String
+  coverImage  String?
+  published   Boolean  @default(true)
+  authorId    String?
+  author      User?    @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String?
+  content   String
+  rating    Int      @default(5)
+  avatarUrl String?
+  featured  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model SiteSettings {
+  id              String @id @default("main")
+  brandName       String @default("آملک")
+  tagline         String @default("مشاوره تخصصی و مدیریت هوشمند املاک")
+  phone           String @default("02191000000")
+  mobile          String @default("09120000000")
+  whatsapp        String @default("989120000000")
+  telegram        String @default("amlak_official")
+  email           String @default("info@amlak.ir")
+  address         String @default("تهران، سعادت‌آباد")
+  about           String @default("")
+  instagram       String?
+  workingHours    String @default("شنبه تا پنجشنبه ۹ تا ۲۰")
+}
+
+model Lease {
+  id           String   @id @default(cuid())
+  propertyId   String
+  property     Property @relation(fields: [propertyId], references: [id])
+  tenantName   String
+  tenantPhone  String
+  tenantEmail  String?
+  startDate    DateTime
+  endDate      DateTime
+  rentAmount   Float
+  depositAmount Float
+  status       String   @default("ACTIVE") // ACTIVE | EXPIRED | TERMINATED
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  payments     RentPayment[]
+}
+
+model RentPayment {
+  id        String   @id @default(cuid())
+  leaseId   String
+  lease     Lease    @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  amount    Float
+  dueDate   DateTime
+  paidAt    DateTime?
+  status    String   @default("PENDING") // PENDING | PAID | OVERDUE
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model MaintenanceTicket {
+  id          String   @id @default(cuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+  title       String
+  description String
+  priority    String   @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  status      String   @default("OPEN") // OPEN | IN_PROGRESS | DONE | CANCELLED
+  reporterName String?
+  reporterPhone String?
+  cost        Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
